@@ -206,17 +206,13 @@
                         "default": "local"
                       },
                       "pools": {
-                        "description": "该房间固化的谱池ID列表（至少1个），缺省使用全局 default 池",
+                        "description": "该房间固化的谱池ID列表；可选，缺省或空数组使用全局 default 池",
                         "type": "array",
                         "items": {
                           "type": "integer"
-                        },
-                        "minItems": 1
+                        }
                       }
                     },
-                    "required": [
-                      "pools"
-                    ],
                     "x-apifox-orders": [
                       "type",
                       "pools"
@@ -227,7 +223,7 @@
                   "examples": [
                     {
                       "mediaType": "application/json",
-                      "value": "{\r\n    \"type\": \"local\", // 房间类型，默认 local\r\n    \"pools\": [0, 1]  // 固化谱池ID列表，至少 1 个，缺省使用全局 default 池\r\n}",
+                      "value": "{\r\n    \"type\": \"local\", // 房间类型，默认 local\r\n    \"pools\": [0, 1]  // 可选；缺省或空数组使用全局 default 池\r\n}",
                       "name": "示例 1"
                     }
                   ],
@@ -342,18 +338,30 @@
                         "type": "boolean",
                         "x-apifox-mock": "{{$datatype.boolean}}"
                       },
+                      "adminIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "uniqueItems": true,
+                        "description": "房间管理员玩家ID列表；仅正整数，服务端去重，传空数组清空"
+                      },
                       "lock": {
                         "type": "boolean",
                         "x-apifox-mock": "{{$datatype.boolean}}",
-                        "description": "已弃用：服务端不再改变 locked 状态"
+                        "description": "已弃用：服务端不再改变 locked 状态",
+                        "deprecated": true
                       },
                       "minPlayer": {
                         "type": "integer",
-                        "x-apifox-mock": "{{$number.int(min=1)}}"
+                        "x-apifox-mock": "{{$number.int(min=1)}}",
+                        "description": "最低开局人数，必须大于 0 且不超过 maxPlayer"
                       },
                       "maxPlayer": {
                         "type": "integer",
-                        "x-apifox-mock": "{{$number.int(min=1)}}"
+                        "x-apifox-mock": "{{$number.int(min=1)}}",
+                        "description": "房间容量上限，必须大于 0 且不小于 minPlayer"
                       },
                       "chatEnable": {
                         "type": "boolean",
@@ -384,6 +392,7 @@
                       "maxPlayer",
                       "minPlayer",
                       "live",
+                      "adminIds",
                       "lock",
                       "chatEnable",
                       "selectCountdown",
@@ -391,20 +400,14 @@
                       "forceFinish",
                       "interval"
                     ],
-                    "required": [
-                      "maxPlayer",
-                      "live",
-                      "lock",
-                      "minPlayer",
-                      "chatEnable"
-                    ]
+                    "required": []
                   },
                   "required": true,
                   "mediaType": "",
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "",
+                "description": "管理员：仅更新请求中提供的房间字段。minPlayer 必须大于 0 且不超过 maxPlayer；lock 已弃用，服务端不再改变 locked 状态。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -711,7 +714,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "仅能删除空房间；房间非空返回 400。",
+                "description": "管理员：仅删除空房间；房间非空返回 400。需要移出玩家并销毁房间时请使用 POST /api/v1/room/{id}/close；仅结束当前 Playing 轮次请使用 POST /api/v1/room/{id}/end。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -730,6 +733,154 @@
                   "342355679": true,
                   "342355742": true,
                   "342355680": true
+                },
+                "responseChildren": [],
+                "visibility": "INHERITED",
+                "moduleId": 8371588,
+                "oasExtensions": "",
+                "type": "http",
+                "preProcessors": [],
+                "postProcessors": [],
+                "inheritPostProcessors": {},
+                "inheritPreProcessors": {}
+              }
+            },
+            {
+              "name": "关闭房间",
+              "api": {
+                "id": "500284006",
+                "method": "post",
+                "path": "/api/v1/room/{id}/close",
+                "parameters": {
+                  "path": [
+                    {
+                      "id": "id#0",
+                      "name": "id",
+                      "required": true,
+                      "description": "欲关闭的房间ID",
+                      "type": "string",
+                      "enable": true,
+                      "schema": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,20}$"
+                      }
+                    }
+                  ]
+                },
+                "auth": {},
+                "securityScheme": {},
+                "commonParameters": {
+                  "query": [],
+                  "body": [],
+                  "cookie": [],
+                  "header": []
+                },
+                "responses": [
+                  {
+                    "id": "500284205",
+                    "code": 200,
+                    "name": "成功",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "x-apifox-mock": "true"
+                        },
+                        "roomId": {
+                          "type": "string",
+                          "description": "已关闭的房间ID"
+                        },
+                        "kickedPlayers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "本次移出的玩家数"
+                        },
+                        "kickedMonitors": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "本次移出的观战者数"
+                        },
+                        "alreadyClosed": {
+                          "type": "boolean",
+                          "description": "房间不存在、已关闭或正在关闭时为 true"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "roomId",
+                        "kickedPlayers",
+                        "kickedMonitors",
+                        "alreadyClosed"
+                      ],
+                      "required": [
+                        "ok",
+                        "roomId",
+                        "kickedPlayers",
+                        "kickedMonitors",
+                        "alreadyClosed"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "342355742",
+                    "referencedResponseId": 342355742
+                  },
+                  {
+                    "id": "342355677",
+                    "referencedResponseId": 342355677
+                  },
+                  {
+                    "id": "342355679",
+                    "referencedResponseId": 342355679
+                  }
+                ],
+                "responseExamples": [],
+                "requestBody": {
+                  "type": "application/json",
+                  "parameters": [],
+                  "jsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "description": "可选的关闭原因"
+                      }
+                    },
+                    "x-apifox-orders": [
+                      "reason"
+                    ],
+                    "required": []
+                  },
+                  "required": false,
+                  "mediaType": "",
+                  "examples": [],
+                  "oasExtensions": ""
+                },
+                "description": "管理员：强制关闭并销毁房间，无论房间是否有人。执行禁止新加入、取消定时器、移出玩家和观战、清理挂起会话并销毁房间；reason 可选。与 DELETE /api/v1/room/{id}（仅空房）和 POST /api/v1/room/{id}/end（仅结束当前 Playing 轮）不同。房间不存在或重复关闭时返回 alreadyClosed=true，kickedPlayers/kickedMonitors 为 0。",
+                "tags": [],
+                "status": "developing",
+                "serverId": "",
+                "operationId": "",
+                "sourceUrl": "",
+                "ordering": 55,
+                "cases": [],
+                "mocks": [],
+                "customApiFields": "{}",
+                "advancedSettings": {
+                  "disabledSystemHeaders": {}
+                },
+                "mockScript": {},
+                "codeSamples": [],
+                "commonResponseStatus": {
+                  "342355679": true,
+                  "342355677": true,
+                  "342355742": true
                 },
                 "responseChildren": [],
                 "visibility": "INHERITED",
@@ -784,13 +935,19 @@
                         "ok": {
                           "type": "boolean",
                           "x-apifox-mock": "true"
+                        },
+                        "aborted": {
+                          "type": "boolean",
+                          "description": "当前轮已按强制中止处理"
                         }
                       },
                       "x-apifox-orders": [
-                        "ok"
+                        "ok",
+                        "aborted"
                       ],
                       "required": [
-                        "ok"
+                        "ok",
+                        "aborted"
                       ]
                     },
                     "itemSchema": {},
@@ -820,7 +977,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "强制结束该房间当前 Playing；房间不在 Playing 时返回 400。",
+                "description": "管理员：只结束当前 Playing 轮，不关闭房间、不移出玩家；同一轮重复调用幂等，不会重复结算，房间不在 Playing 时返回 400。同步快速返回 200（aborted=true），不等待 Phira 补录；强制结束会跳过补录，本轮不计积分并归档为 aborted=true，迟到成绩不参与本轮。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -1008,17 +1165,52 @@
                         "ok": {
                           "type": "boolean",
                           "x-apifox-mock": "true"
+                        },
+                        "pool": {
+                          "$ref": "#/definitions/500285003",
+                          "description": "切换后的房间谱池状态"
                         }
                       },
                       "x-apifox-orders": [
-                        "ok"
+                        "ok",
+                        "pool"
                       ],
                       "required": [
-                        "ok"
+                        "ok",
+                        "pool"
                       ]
                     },
                     "itemSchema": {},
                     "description": "",
+                    "contentType": "json",
+                    "mediaType": ""
+                  },
+                  {
+                    "id": "500284206",
+                    "code": 409,
+                    "name": "状态冲突",
+                    "headers": [],
+                    "jsonSchema": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "x-apifox-orders": [
+                        "ok",
+                        "reason"
+                      ],
+                      "required": [
+                        "ok",
+                        "reason"
+                      ]
+                    },
+                    "itemSchema": {},
+                    "description": "IMMEDIATE 仅允许在 SelectChart 状态使用。",
                     "contentType": "json",
                     "mediaType": ""
                   },
@@ -1046,13 +1238,24 @@
                         "description": "目标池ID，必须在该房间固化池列表内",
                         "type": "integer",
                         "x-apifox-mock": "{{$number.int}}"
+                      },
+                      "mode": {
+                        "description": "生效时机，默认 NEXT_REFRESH",
+                        "type": "string",
+                        "enum": [
+                          "NEXT_REFRESH",
+                          "NEXT_ROUND",
+                          "IMMEDIATE"
+                        ],
+                        "default": "NEXT_REFRESH"
                       }
                     },
                     "required": [
                       "poolId"
                     ],
                     "x-apifox-orders": [
-                      "poolId"
+                      "poolId",
+                      "mode"
                     ]
                   },
                   "required": true,
@@ -1060,7 +1263,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "设置该房间 pending pool，下一次谱池刷新时生效；目标不在固化列表内返回 400。",
+                "description": "管理员：切换房间固化列表内的谱池。mode 缺省为 NEXT_REFRESH（下次谱池刷新时生效）；NEXT_ROUND 在下一轮选谱前生效；IMMEDIATE 立即切换，仅 SelectChart 可用，其他状态返回 409。响应返回切换后的完整 pool 状态。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -1831,12 +2034,11 @@
                         "x-apifox-mock": "{{$number.int}}"
                       },
                       "chartIds": {
-                        "description": "池内谱面ID列表（至少1个），新增的谱面需要已存在或可拉取",
+                        "description": "池内谱面ID列表；允许为空数组，新增的谱面需要已存在或可拉取",
                         "type": "array",
                         "items": {
                           "type": "integer"
-                        },
-                        "minItems": 1
+                        }
                       }
                     },
                     "required": [
@@ -2966,9 +3168,21 @@
                       "id": "500290019#0",
                       "name": "limit",
                       "required": false,
-                      "description": "返回条数，默认 50",
+                      "description": "返回条数，默认 50，上限 500",
                       "type": "string",
                       "enable": true
+                    },
+                    {
+                      "id": "500290022#0",
+                      "name": "probeDuration",
+                      "required": false,
+                      "description": "本次最多探测多少首候选谱面的时长；用于 TB 等按时长筛选，属于探测预算而非返回条数",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
                     },
                     {
                       "id": "500290020#0",
@@ -3024,6 +3238,10 @@
                             "matched": {
                               "type": "integer"
                             },
+                            "pendingDuration": {
+                              "type": "boolean",
+                              "description": "仍有符合其他条件但尚未探测时长的谱面；true 表示当前匹配结果可能不完整"
+                            },
                             "charts": {
                               "type": "array",
                               "items": {
@@ -3037,11 +3255,13 @@
                             "remoteTotal",
                             "refreshing",
                             "matched",
+                            "pendingDuration",
                             "charts"
                           ],
                           "required": [
                             "indexed",
                             "matched",
+                            "pendingDuration",
                             "charts"
                           ]
                         }
@@ -3085,7 +3305,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "管理员：按类别规则筛选全站谱面。索引为空时先调用 refresh。Phira 隐藏 plain 谱面于默认列表，服务端会在索引没有 pure 谱面时先拉一次。",
+                "description": "管理员：按类别规则筛选全站谱面。索引为空时先调用 refresh。Phira 隐藏 plain 谱面于默认列表，服务端会在索引没有 pure 谱面时先拉一次。TB 等时长条件可先用 probeDuration 指定探测预算；响应 pendingDuration=true 表示仍有候选只缺时长探测，当前结果可能不完整。limit 默认 50，上限 500。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -3208,7 +3428,8 @@
                       },
                       "probeDuration": {
                         "type": "integer",
-                        "description": "仅 TB 有效：最多探测多少首的时长"
+                        "minimum": 1,
+                        "description": "仅 TB 有效：生成前最多探测多少首候选谱面的时长（探测预算，不是返回条数）"
                       }
                     },
                     "x-apifox-orders": [
@@ -3226,7 +3447,7 @@
                   "examples": [],
                   "oasExtensions": ""
                 },
-                "description": "管理员：把符合类别规则的谱面按 sizeLimit 切分为多个池，追加到现有池之后。TB 需要时长，可用 probeDuration 指定探测预算；每首探测两次请求。",
+                "description": "管理员：把符合类别规则的谱面按 sizeLimit 切分为多个池，追加到现有池之后。TB 需要时长，可用 probeDuration 指定生成前的时长探测预算。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -4929,7 +5150,8 @@
                           "type": "object",
                           "properties": {
                             "total": {
-                              "type": "integer"
+                              "type": "integer",
+                              "description": "应用 roomId/playerId 过滤后、分页前的总轮次数"
                             },
                             "records": {
                               "type": "array",
@@ -4953,6 +5175,10 @@
                                   },
                                   "finishedAt": {
                                     "type": "integer"
+                                  },
+                                  "aborted": {
+                                    "type": "boolean",
+                                    "description": "是否因强制结束而作废；true 时不计积分"
                                   },
                                   "results": {
                                     "type": "array",
@@ -5020,7 +5246,7 @@
                 ],
                 "responseExamples": [],
                 "requestBody": {},
-                "description": "按结束时间倒序返回已归档的轮次，可按房间或玩家过滤。最多返回 limit 条。",
+                "description": "按结束时间倒序返回已归档的轮次，可按房间或玩家过滤。最多返回 limit 条；result.total 为过滤后、分页前的总轮次数。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -5116,6 +5342,10 @@
                             },
                             "finishedAt": {
                               "type": "integer"
+                            },
+                            "aborted": {
+                              "type": "boolean",
+                              "description": "是否因强制结束而作废；true 时不计积分"
                             },
                             "results": {
                               "type": "array",
@@ -5232,7 +5462,19 @@
                       }
                     }
                   ],
-                  "query": [],
+                  "query": [
+                    {
+                      "id": "limit#1",
+                      "name": "limit",
+                      "required": false,
+                      "description": "返回轮数，默认 50，上限 200",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer"
+                      }
+                    }
+                  ],
                   "header": [],
                   "cookie": []
                 },
@@ -5396,6 +5638,18 @@
                       "schema": {
                         "type": "integer"
                       }
+                    },
+                    {
+                      "id": "offset#0",
+                      "name": "offset",
+                      "required": false,
+                      "description": "排行榜偏移量，默认 0",
+                      "type": "integer",
+                      "enable": true,
+                      "schema": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
                     }
                   ],
                   "header": [],
@@ -5424,30 +5678,37 @@
                         "ranking": {
                           "type": "array",
                           "items": {
-                            "type": "object",
-                            "properties": {
-                              "playerId": {
-                                "type": "integer"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "points": {
-                                "type": "integer"
-                              },
-                              "rank": {
-                                "type": "integer"
-                              }
-                            }
-                          }
+                            "$ref": "#/definitions/900000006"
+                          },
+                          "description": "按积分倒序的分页排行条目"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "description": "符合展示条件的玩家总数"
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "description": "排行榜数据更新时间（Unix 毫秒时间戳）"
+                        },
+                        "self": {
+                          "$ref": "#/definitions/900000006",
+                          "nullable": true,
+                          "description": "当前登录玩家的排行条目；无有效参赛记录且无积分时为 null"
                         }
                       },
                       "x-apifox-orders": [
                         "ok",
-                        "ranking"
+                        "ranking",
+                        "total",
+                        "updatedAt",
+                        "self"
                       ],
                       "required": [
-                        "ok"
+                        "ok",
+                        "ranking",
+                        "total",
+                        "updatedAt",
+                        "self"
                       ]
                     },
                     "itemSchema": {},
@@ -5470,7 +5731,7 @@
                 ],
                 "responseExamples": [],
                 "requestBody": {},
-                "description": "按累计积分倒序返回排行榜。",
+                "description": "管理员：按累计积分倒序返回排行榜，支持 limit/offset 分页；同分玩家并列且共享名次。仅展示有有效参赛记录或已有积分的玩家。total 为符合展示条件的玩家总数，updatedAt 为数据更新时间，self 为当前登录玩家条目（无记录且无积分时为 null）。",
                 "tags": [],
                 "status": "developing",
                 "serverId": "",
@@ -5560,26 +5821,7 @@
                       }
                     }
                   ],
-                  "query": [
-                    {
-                      "id": "kind#1",
-                      "name": "kind",
-                      "required": true,
-                      "description": "数据类型",
-                      "type": "string",
-                      "enable": true,
-                      "schema": {
-                        "type": "string",
-                        "enum": [
-                          "admins",
-                          "pools",
-                          "points",
-                          "records",
-                          "submissions"
-                        ]
-                      }
-                    }
-                  ],
+                  "query": [],
                   "header": [],
                   "cookie": []
                 },
@@ -5597,25 +5839,10 @@
                     "code": 200,
                     "name": "成功",
                     "headers": [],
-                    "jsonSchema": {
-                      "type": "object",
-                      "properties": {
-                        "ok": {
-                          "type": "boolean"
-                        },
-                        "result": {
-                          "type": "object"
-                        }
-                      },
-                      "x-apifox-orders": [
-                        "ok",
-                        "result"
-                      ],
-                      "required": []
-                    },
+                    "jsonSchema": {},
                     "itemSchema": {},
-                    "description": "",
-                    "contentType": "json",
+                    "description": "原始 JSON 文件内容，不是 {ok,result} 包装对象",
+                    "contentType": "application/json",
                     "mediaType": ""
                   },
                   {
@@ -5690,7 +5917,7 @@
                       "id": "mode#0",
                       "name": "mode",
                       "required": false,
-                      "description": "merge 或 replace，默认 merge",
+                      "description": "merge 或 replace，默认 replace；只有显式指定 merge 时才合并",
                       "type": "string",
                       "enable": true,
                       "schema": {
@@ -6319,7 +6546,8 @@
                 },
                 "locked": {
                   "type": "boolean",
-                  "description": "房间是否锁定"
+                  "description": "已弃用：服务端不再改变 locked 状态",
+                  "deprecated": true
                 },
                 "cycle": {
                   "type": "boolean",
@@ -6346,7 +6574,9 @@
                   "description": "monitor集合"
                 },
                 "chart": {
-                  "$ref": "#/definitions/303664780"
+                  "$ref": "#/definitions/303664780",
+                  "nullable": true,
+                  "description": "当前谱面；未选谱或当前轮已结束时可为 null"
                 },
                 "type": {
                   "description": "房间类型",
@@ -6355,6 +6585,10 @@
                 "config": {
                   "description": "房间配置",
                   "$ref": "#/definitions/500285004"
+                },
+                "effectiveForceFinish": {
+                  "type": "integer",
+                  "description": "当前实际强制结束倒计时（秒）；Playing 下至少为配置值，并可能因谱面时长延长"
                 },
                 "pool": {
                   "description": "房间谱池状态",
@@ -6372,6 +6606,7 @@
                 "chart",
                 "type",
                 "config",
+                "effectiveForceFinish",
                 "pool"
               ],
               "definitions": {
@@ -6406,6 +6641,7 @@
                 "chart",
                 "type",
                 "config",
+                "effectiveForceFinish",
                 "pool",
                 "players",
                 "monitors"
@@ -6845,7 +7081,12 @@
               "properties": {
                 "currentPool": {
                   "$ref": "#/definitions/500285002",
-                  "description": "当前池"
+                  "description": "兼容旧版：当前池详情；新代码应使用 currentPoolId",
+                  "deprecated": true
+                },
+                "currentPoolId": {
+                  "type": "integer",
+                  "description": "当前池ID"
                 },
                 "pools": {
                   "type": "array",
@@ -6857,7 +7098,17 @@
                 "pendingPoolId": {
                   "type": "integer",
                   "nullable": true,
-                  "description": "pending 池ID"
+                  "description": "待切换池ID；无待切换任务时为 null"
+                },
+                "pendingMode": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": ["NEXT_REFRESH", "NEXT_ROUND"],
+                  "description": "待切换池的生效模式；IMMEDIATE 会立即应用，因此不保留 pending"
+                },
+                "rotationEnabled": {
+                  "type": "boolean",
+                  "description": "固化列表中是否有至少两个可用谱池"
                 },
                 "favoriteId": {
                   "type": "integer",
@@ -6868,27 +7119,48 @@
                   "type": "integer",
                   "description": "距上次刷新的已完成轮数"
                 },
+                "roundsPerStay": {
+                  "type": "integer",
+                  "description": "当前池实际停留轮数：优先使用谱池配额，否则取房间 interval"
+                },
+                "nextRefreshAfterRounds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "距离下次自动轮换还剩的轮数"
+                },
                 "refreshIntervalRounds": {
                   "type": "integer",
-                  "description": "刷新间隔轮数"
+                  "description": "兼容旧版：房间刷新间隔轮数；实际停留轮数请使用 roundsPerStay",
+                  "deprecated": true
                 },
                 "effectiveRoundsPerStay": {
                   "type": "integer",
-                  "description": "当前池实际生效的停留轮数：池自身配额优先，否则取房间 interval"
+                  "description": "兼容旧版：当前池实际生效的停留轮数；新代码请使用 roundsPerStay",
+                  "deprecated": true
                 }
               },
               "required": [
-                "currentPool",
+                "currentPoolId",
                 "pools",
+                "pendingPoolId",
+                "pendingMode",
+                "rotationEnabled",
+                "favoriteId",
                 "finishedRoundsSinceRefresh",
-                "refreshIntervalRounds"
+                "roundsPerStay",
+                "nextRefreshAfterRounds"
               ],
               "x-apifox-orders": [
                 "currentPool",
+                "currentPoolId",
                 "pools",
                 "pendingPoolId",
+                "pendingMode",
+                "rotationEnabled",
                 "favoriteId",
                 "finishedRoundsSinceRefresh",
+                "roundsPerStay",
+                "nextRefreshAfterRounds",
                 "refreshIntervalRounds",
                 "effectiveRoundsPerStay"
               ]
@@ -6929,6 +7201,13 @@
                 "interval": {
                   "type": "integer",
                   "description": "谱池刷新间隔（轮数）"
+                },
+                "adminIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "房间管理员玩家ID列表"
                 }
               },
               "required": [
@@ -6937,7 +7216,8 @@
                 "selectCountdown",
                 "readyCountdown",
                 "forceFinish",
-                "interval"
+                "interval",
+                "adminIds"
               ],
               "x-apifox-orders": [
                 "minPlayer",
@@ -6945,7 +7225,70 @@
                 "selectCountdown",
                 "readyCountdown",
                 "forceFinish",
-                "interval"
+                "interval",
+                "adminIds"
+              ]
+            }
+          },
+          "visibility": "INHERITED",
+          "moduleId": 8371588
+        },
+        {
+          "name": "积分排行条目",
+          "displayName": "RankEntry",
+          "id": "#/definitions/900000006",
+          "description": "积分排行榜中的单个玩家条目。",
+          "schema": {
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "playerId": {
+                  "type": "integer",
+                  "description": "玩家ID"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "玩家名称"
+                },
+                "points": {
+                  "type": "integer",
+                  "description": "累计积分"
+                },
+                "rank": {
+                  "type": "integer",
+                  "description": "名次；同分并列"
+                },
+                "validRounds": {
+                  "type": "integer",
+                  "description": "有效参赛轮数"
+                },
+                "wins": {
+                  "type": "integer",
+                  "description": "获胜轮数"
+                },
+                "lastPlayedAt": {
+                  "type": "integer",
+                  "nullable": true,
+                  "description": "最近一次有效参赛时间（Unix 毫秒时间戳），无记录时为 null"
+                }
+              },
+              "required": [
+                "playerId",
+                "name",
+                "points",
+                "rank",
+                "validRounds",
+                "wins",
+                "lastPlayedAt"
+              ],
+              "x-apifox-orders": [
+                "playerId",
+                "name",
+                "points",
+                "rank",
+                "validRounds",
+                "wins",
+                "lastPlayedAt"
               ]
             }
           },
